@@ -8,6 +8,8 @@ import {
   findClimFourniture,
   findClimInstallation,
   indoorUnitsForOutdoor,
+  isClimCompleteSystemArticle,
+  isClimSplitOutdoorArticle,
   multiSplitIndoorCount,
   multiSplitSelectionError,
   sameArticleBrand,
@@ -206,6 +208,40 @@ test("une console basse Toshiba peut etre ajoutee au devis", () => {
   assert.equal(expanded.items.length, 2);
   assert.equal(expanded.items[1].code, "TOS-CB-25");
   assert.equal(expanded.items[1].name, "Console 2,5 kW");
+});
+
+test("un mono-split complet nomme console n est pas propose comme unite interieure", () => {
+  const monoConsole = {
+    id: "mono-1",
+    code: "SRF35ZS-WF",
+    name: "Console double flux 3,5 kW",
+    category: "Climatisation",
+    subcategory: "Mono-split",
+    brand: "Toshiba",
+    brandId: toshibaId,
+    sell: 720,
+  };
+  const list = indoorUnitsForOutdoor([monoConsole, consoleToshiba, indoorToshibaA], outdoorToshiba);
+  assert.deepEqual(list.map(item => item.code), ["TOS-CB-25", "TOS-UI-25"]);
+  assert.equal(isClimCompleteSystemArticle(monoConsole), true);
+  assert.equal(isClimCompleteSystemArticle(consoleToshiba), false);
+});
+
+test("un mono-split complet nomme console reste selectionnable comme systeme", () => {
+  const monoConsole = {
+    id: "mono-2",
+    code: "SRF50ZSX-WF",
+    name: "Console double flux 5,0 kW",
+    category: "Climatisation",
+    subcategory: "Mono-split",
+    brand: "Toshiba",
+    brandId: toshibaId,
+    sell: 1232,
+  };
+  assert.equal(isClimSplitOutdoorArticle(monoConsole), true);
+  assert.equal(isClimSplitOutdoorArticle(consoleToshiba), false);
+  assert.equal(isClimSplitOutdoorArticle(indoorToshibaA), false);
+  assert.equal(isClimSplitOutdoorArticle(fourniture), false);
 });
 
 test("un groupe Toshiba au nom technique reste filtre par marque, pas par reference", () => {

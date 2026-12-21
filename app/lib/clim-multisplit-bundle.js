@@ -171,18 +171,29 @@ export function isClimOutdoorArticle(article) {
   });
 }
 
+/** Ensemble intérieur + extérieur vendu d'un bloc : il ne peut pas servir d'unité intérieure. */
+export function isClimCompleteSystemArticle(article) {
+  if (!article) return false;
+  const subcategory = article.subcategory || article.sous_categorie || "";
+  if (!subcategory) return false;
+  const category = article.category || article.categorie || "";
+  const clim = !category
+    || taxonomyNamesEqual(category, "Climatisation")
+    || normalizeCatalogName(category).startsWith("climatis");
+  if (!clim) return false;
+  if (multiSplitIndoorCount(subcategory)) return true;
+  return taxonomyNamesEqual(subcategory, "Mono-split") || /^mono[-\s]?split$/.test(normalizeCatalogName(subcategory));
+}
+
 export function isClimSplitOutdoorArticle(article) {
   if (!article) return false;
   if (article.status === "Inactif" || article.active === false) return false;
-  if (isClimIndoorArticle(article) || isClimConsoleArticle(article) || isMultiSplitAccessoryArticle(article)) {
+  if (isMultiSplitAccessoryArticle(article)) return false;
+  if (isClimCompleteSystemArticle(article)) return true;
+  if (isClimIndoorArticle(article) || isClimConsoleArticle(article)) {
     return false;
   }
-  if (isClimOutdoorArticle(article)) return true;
-  const category = article.category || article.categorie || "";
-  const subcategory = article.subcategory || article.sous_categorie || "";
-  const clim = taxonomyNamesEqual(category, "Climatisation") || normalizeCatalogName(category).startsWith("climatis");
-  if (!clim) return false;
-  return taxonomyNamesEqual(subcategory, "Mono-split") || /^mono[-\s]?split$/.test(normalizeCatalogName(subcategory));
+  return isClimOutdoorArticle(article);
 }
 
 function isClimFamilyArticle(article) {
@@ -297,6 +308,7 @@ export function indoorUnitsForOutdoor(articles = [], outdoor) {
   return (articles || []).filter(article => {
     if (article === outdoor) return false;
     if (String(article.id || "") && String(article.id) === String(outdoor.id || "")) return false;
+    if (isClimCompleteSystemArticle(article)) return false;
     if (!isClimIndoorArticle(article) && !isClimConsoleArticle(article)) return false;
     if (isClimOutdoorArticle(article)) return false;
     if (isMultiSplitAccessoryArticle(article)) return false;
