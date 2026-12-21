@@ -173,12 +173,37 @@ export const PICKER_SUBFAMILIES = {
         { name: "Accessoires", description: "Pieds, roulettes, teinte RAL et protection IPX4", icon: "Package", aliases: ["Accessoires"] },
         { name: "Autres radiateurs", description: "Radiateurs déjà au catalogue", icon: "Heater", aliases: ["Autres radiateurs", "Radiateur électrique", "Radiateur", "Convecteur", "Inertie", "Chauffage électrique"] },
       ],
+      excludeAliases: ["Radiateur à eau", "Radiateur eau chaude", "Radiateurs à eau"],
+    },
+    {
+      name: "Radiateur à eau",
+      description: "Radiateurs à eau Altech, raccordement et pose",
+      icon: "Heater",
+      aliases: ["Radiateur à eau", "Radiateur eau chaude", "Radiateurs à eau"],
     },
     {
       name: "Chaudière gaz",
       description: "Chaudières gaz et circuits associés",
       icon: "Flame",
       aliases: ["Chaudière gaz", "Chaudière à gaz", "Chaudière", "Gaz"],
+    },
+    {
+      name: "Désembouage",
+      description: "Entretien en deux passages ou rinçage à la pompe",
+      icon: "Droplets",
+      aliases: ["Désembouage", "Desembouage"],
+    },
+    {
+      name: "Plancher chauffant",
+      description: "Plancher chauffant hydraulique, isolant, tube et pose",
+      icon: "Flame",
+      aliases: ["Plancher chauffant", "Plancher chauffant hydraulique"],
+    },
+    {
+      name: "Distribution chauffage central",
+      description: "Fourniture et pose du réseau de distribution",
+      icon: "Wrench",
+      aliases: ["Distribution chauffage central", "Distribution chauffage"],
     },
     {
       name: "Autre",
@@ -200,6 +225,12 @@ export const PICKER_SUBFAMILIES = {
       description: "Double flux avec récupération de chaleur",
       icon: "Wind",
       aliases: ["VMC double flux", "Double flux", "Double-flux"],
+    },
+    {
+      name: "Ventilateur de conduit",
+      description: "Extracteurs ponctuels GRAPHIC",
+      icon: "Wind",
+      aliases: ["Ventilateur de conduit", "Extracteur de conduit", "Extracteur ponctuel"],
     },
   ],
   Isolation: [
@@ -341,6 +372,12 @@ export const PICKER_SUBFAMILIES = {
       description: "Stockage photovoltaïque",
       icon: "Droplets",
       aliases: ["Batteries", "Batterie", "Stockage"],
+    },
+    {
+      name: "Borne de recharge",
+      description: "Borne de recharge pour véhicule électrique",
+      icon: "Sun",
+      aliases: ["Borne de recharge", "Borne", "Charge Pro"],
     },
     {
       name: "Optimiseur",
@@ -1157,6 +1194,44 @@ export function isBundleActive(bundle) {
   return true;
 }
 
+/** Premier écran « Ajouter un groupe » : une famille = un bouton, à partir de la catégorie enregistrée. */
+export const QUOTE_GROUP_SHELVES = [
+  { id: "pac", name: "Pompe à chaleur", hint: "Panasonic, Mitsubishi, Atlantic, Daikin" },
+  { id: "clim", name: "Climatisation", hint: "Mono-split, bi-split, tri-split, quadri et 5 unités" },
+  { id: "radiator", name: "Radiateur électrique", hint: "Brique réfractaire et radiateurs plats" },
+  { id: "water-radiator", name: "Radiateur à eau", hint: "Radiateurs à eau Altech" },
+  { id: "plancher", name: "Plancher chauffant", hint: "Isolation 3, 8 et 10 mm" },
+  { id: "distribution", name: "Distribution chauffage central", hint: "Fourniture et pose" },
+  { id: "tank", name: "Ballon d’eau chaude", hint: "Thermodynamique et électrique" },
+  { id: "vmc", name: "VMC", hint: "Ventilation" },
+  { id: "pv", name: "Photovoltaïque", hint: "Choisir une puissance" },
+];
+
+export function quoteGroupShelf(bundle = {}) {
+  const category = normalizeCatalogName(bundle.category || "");
+  const sub = normalizeCatalogName(bundle.subcategory || bundle.family || "");
+  if (category.startsWith("photovolta") || sub.startsWith("photovolta")) return "pv";
+  if (category.startsWith("climatis") || sub.startsWith("climatis")) return "clim";
+  if (category.startsWith("ballon") || sub.startsWith("ballon")) return "tank";
+  if (category === "vmc" || sub.startsWith("vmc")) return "vmc";
+  if (sub.startsWith("radiateur a eau") || sub.startsWith("radiateur eau chaude")) return "water-radiator";
+  if (sub.startsWith("plancher chauffant") || category.startsWith("plancher chauffant")) return "plancher";
+  if (sub.startsWith("distribution chauffage") || category.startsWith("distribution chauffage")) return "distribution";
+  if (
+    sub.startsWith("pompe a chaleur")
+    || category.startsWith("pompe a chaleur")
+    || sub === "pac"
+    || category === "pac"
+  ) return "pac";
+  if (
+    category.startsWith("chauff")
+    || sub.startsWith("radiat")
+    || sub.startsWith("brique")
+    || sub.startsWith("plat ")
+  ) return "radiator";
+  return "other";
+}
+
 export function bundlesForPath(bundles = [], path = {}, { includeInactive = false } = {}) {
   return (bundles || []).filter(bundle => {
     if (!includeInactive && !isBundleActive(bundle)) return false;
@@ -1189,6 +1264,16 @@ export function isPhotovoltaicBundle(bundle = {}) {
   return taxonomyNamesEqual(bundle.category, "Photovoltaïque");
 }
 
+export function bundleSupportsForfait(bundle = {}) {
+  const category = normalizeCatalogName(bundle.category || "");
+  const sub = normalizeCatalogName(bundle.subcategory || bundle.family || "");
+  return category.startsWith("photovolta")
+    || category.startsWith("plancher chauffant")
+    || sub.startsWith("plancher chauffant")
+    || category.startsWith("distribution chauffage")
+    || sub.startsWith("distribution chauffage");
+}
+
 function readForfaitAmount(bundle = {}) {
   const raw = bundle.forfaitHt ?? bundle.forfait_ht;
   if (raw === "" || raw == null) return null;
@@ -1204,7 +1289,7 @@ function readForfaitTax(bundle = {}) {
 
 export function bundleUsesForfait(bundle = {}) {
   const mode = bundle.pricingMode || bundle.pricing_mode;
-  return isPhotovoltaicBundle(bundle) && mode === "forfait";
+  return mode === "forfait" && bundleSupportsForfait(bundle);
 }
 
 export function bundleForfaitAmount(bundle = {}) {
@@ -1275,7 +1360,8 @@ export function normalizeBundle(bundle = {}) {
     role: item.role || articleBundleRole(item),
   }));
   const active = isBundleActive(bundle);
-  const pricingMode = isPhotovoltaicBundle({ category: path.category }) && (bundle.pricingMode || bundle.pricing_mode) === "forfait"
+  const pricingMode = (bundle.pricingMode || bundle.pricing_mode) === "forfait"
+    && bundleSupportsForfait({ category: path.category, subcategory: path.subcategory })
     ? "forfait"
     : "detail";
   return {
@@ -1557,6 +1643,7 @@ export function buildQuoteLineFromArticle(article, overrides = {}, defaults = {}
     brand: article.brand || "",
     qty,
     unit,
+    measureUnit: String(overrides.measureUnit || article.unit || "Unité").trim() || "Unité",
     tax,
     discountType: overrides.discountType || "percent",
     discountValue: Number(overrides.discountValue || 0),
