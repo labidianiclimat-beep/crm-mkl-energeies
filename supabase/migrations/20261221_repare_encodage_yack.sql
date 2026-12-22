@@ -12,7 +12,10 @@
 -- Correspondances : octet UTF-8 C3 -> « √ », C2 -> « ¬ », E2 80 -> « ‚Ä »,
 -- puis le second octet lu dans la table Mac Roman.
 
-create or replace function pg_temp.unmoji(txt text) returns text as $fn$
+create or replace function pg_temp.unmoji(txt text) returns text
+language sql immutable
+set search_path = pg_catalog, pg_temp
+as $fn$
   select replace(replace(replace(replace(replace(replace(replace(replace(
          replace(replace(replace(replace(replace(replace(replace(replace(
          replace(replace(replace(replace(replace(replace(replace(replace(
@@ -25,7 +28,7 @@ create or replace function pg_temp.unmoji(txt text) returns text as $fn$
            '√†', 'à'), '√¢', 'â'), '√§', 'ä'), '√ß', 'ç'),
            '√Æ', 'î'), '√Ø', 'ï'), '√¥', 'ô'), '√∂', 'ö'),
            '√π', 'ù'), '√ª', 'û'), '√º', 'ü'), '√ó', '×');
-$fn$ language sql immutable;
+$fn$;
 
 do $$
 declare
