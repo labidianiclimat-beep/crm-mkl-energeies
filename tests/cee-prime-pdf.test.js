@@ -103,17 +103,34 @@ test("le nombre de pages suit la longueur des conditions", () => {
   assert.equal(buildCeePrimePdf(simulate(AIR_AIR, "MO")).getNumberOfPages(), 2);
 });
 
+test("le bloc client ne pousse rien hors de la premiere page", () => {
+  // L'air-air est le cas le plus haut : sept tranches de grille, et le client par-dessus.
+  const long = {
+    ...CLIENT,
+    company: "SCI DU PARC DES TUILERIES ET ASSOCIES",
+    address: "128 avenue du Général Charles de Gaulle, bâtiment C escalier 4",
+    city: "Villeneuve-Loubet",
+  };
+  for (const client of [CLIENT, long]) {
+    assert.equal(
+      buildCeePrimePdf({ ...simulate(AIR_AIR, "MO"), client }).getNumberOfPages(),
+      2,
+      "la mention légale a débordé sur une page de plus"
+    );
+  }
+  assert.equal(buildCeePrimePdf({ ...simulate(AIR_EAU, "TMO"), client: CLIENT }).getNumberOfPages(), 3);
+});
+
 test("la simulation sans client ne nomme personne", async () => {
   const raw = await rawPdf(AIR_EAU, "TMO");
   assert.ok(contains(raw, "par l’entreprise MKL ÉNERGIES."));
-  assert.ok(!contains(raw, "CLIENT"), "le bloc client n’a rien à faire sur une simulation anonyme");
   assert.ok(!contains(raw, "Dupont"));
+  assert.ok(!contains(raw, "marie.dupont@example.com"));
 });
 
 test("la simulation pour un client porte sa fiche", async () => {
   const raw = await rawPdf(AIR_EAU, "TMO", { client: CLIENT });
   assert.ok(contains(raw, "par l’entreprise MKL ÉNERGIES pour Marie Dupont."));
-  assert.ok(contains(raw, "CLIENT"));
   assert.ok(contains(raw, "Marie Dupont"));
   assert.ok(contains(raw, "12 rue des Lilas 67000 Strasbourg"));
   assert.ok(contains(raw, "06 12 34 56 78 · marie.dupont@example.com"));

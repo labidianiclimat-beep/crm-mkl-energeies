@@ -20,6 +20,7 @@ const MX = 17;
 const MY = 16;
 const FOOTER_Y = 286;
 const CONTENT_BOTTOM = 274;
+const ORIGIN_TOP = FOOTER_Y - 14;
 const LOGO_W = 58;
 const LOGO_H = 58 * (551 / 1446);
 const RGE_H = LOGO_H;
@@ -259,8 +260,8 @@ function newPage(ctx) {
   drawHeader(ctx, { continued: true });
 }
 
-function ensureSpace(ctx, height) {
-  if (ctx.y + height <= CONTENT_BOTTOM) return;
+function ensureSpace(ctx, height, bottom = CONTENT_BOTTOM) {
+  if (ctx.y + height <= bottom) return;
   newPage(ctx);
 }
 
@@ -286,26 +287,25 @@ function drawRecipient(ctx, recipient) {
   if (!recipient) return;
   const { pdf } = ctx;
   const lines = [recipient.address, recipient.contact].filter(Boolean);
-  const height = 11 + lines.length * 4.2;
+  const height = 9 + lines.length * 4;
   setFill(pdf, SOFT);
   pdf.roundedRect(MX, ctx.y, INNER_W, height, 3, 3, "F");
   pdf.setFont("helvetica", "bold");
-  pdf.setFontSize(7.5);
-  setInk(pdf, BLUE);
-  pdf.text("CLIENT", MX + 6, ctx.y + 5.5);
-  if (recipient.number) {
-    pdf.text(pdfLatin(recipient.number), PAGE_W - MX - 6, ctx.y + 5.5, { align: "right" });
-  }
   pdf.setFontSize(10);
   setInk(pdf, DEEP);
-  pdf.text(pdfLatin(recipient.name), MX + 6, ctx.y + 11);
+  pdf.text(pdfLatin(recipient.name), MX + 6, ctx.y + 6.5);
+  if (recipient.number) {
+    pdf.setFontSize(7.5);
+    setInk(pdf, BLUE);
+    pdf.text(pdfLatin(recipient.number), PAGE_W - MX - 6, ctx.y + 6.5, { align: "right" });
+  }
   pdf.setFont("helvetica", "normal");
   pdf.setFontSize(8.5);
   setInk(pdf, MUTED);
   lines.forEach((line, index) => {
-    pdf.text(pdfLatin(line), MX + 6, ctx.y + 15.5 + index * 4.2);
+    pdf.text(pdfLatin(line), MX + 6, ctx.y + 10.8 + index * 4);
   });
-  ctx.y += height + 7;
+  ctx.y += height + 5;
 }
 
 function drawLotTable(ctx, result) {
@@ -335,14 +335,14 @@ function drawInstallation(ctx, result, { department }) {
     ["Bonification", result.coupDePouce ? "Coup de pouce Chauffage" : "Sans Coup de pouce"],
   ];
   const w = 98;
-  const height = 11 + rows.length * 6.4 + 3;
+  const height = 10 + rows.length * 5.8 + 3;
   setFill(pdf, SOFT);
   pdf.roundedRect(MX, ctx.y, w, height, 3, 3, "F");
   pdf.setFont("helvetica", "bold");
   pdf.setFontSize(9);
   setInk(pdf, BLUE);
-  pdf.text("VOTRE INSTALLATION", MX + 6, ctx.y + 7.5);
-  let y = ctx.y + 15;
+  pdf.text("VOTRE INSTALLATION", MX + 6, ctx.y + 7);
+  let y = ctx.y + 14;
   rows.forEach(([label, value]) => {
     pdf.setFont("helvetica", "normal");
     pdf.setFontSize(8.5);
@@ -351,7 +351,7 @@ function drawInstallation(ctx, result, { department }) {
     pdf.setFont("helvetica", "bold");
     setInk(pdf, DEEP);
     pdf.text(pdfLatin(value), MX + w - 6, y, { align: "right" });
-    y += 6.4;
+    y += 5.8;
   });
 
   const totalX = MX + w + 8;
@@ -366,11 +366,11 @@ function drawInstallation(ctx, result, { department }) {
   setInk(pdf, BLUE);
   pdf.text(ceeEuro(result.amount), totalX + totalW / 2, ctx.y + 44, { align: "center" });
 
-  ctx.y += height + 7;
+  ctx.y += height + 6;
   setStroke(pdf, BLUE);
   pdf.setLineWidth(1.2);
   pdf.line(MX, ctx.y, PAGE_W - MX, ctx.y);
-  ctx.y += 7;
+  ctx.y += 6;
 }
 
 /** La grille complète replace le montant dans son barème, sans recalcul côté PDF. */
@@ -411,46 +411,51 @@ function drawGrid(ctx, grid, result) {
     const active = index === grid.activeIndex;
     if (active) {
       setFill(pdf, ROW);
-      pdf.rect(MX, ctx.y, INNER_W, 6.6, "F");
+      pdf.rect(MX, ctx.y, INNER_W, 5.9, "F");
     }
     pdf.setFont("helvetica", active ? "bold" : "normal");
     pdf.setFontSize(8);
     setInk(pdf, active ? DEEP : INK);
-    pdf.text(pdfLatin(row.label), MX + 3, ctx.y + 4.5);
+    pdf.text(pdfLatin(row.label), MX + 3, ctx.y + 4.1);
     row.amounts.forEach((amount, column) => {
-      pdf.text(ceeEuro(amount), MX + labelW + cellW * (column + 1) - 3, ctx.y + 4.5, { align: "right" });
+      pdf.text(ceeEuro(amount), MX + labelW + cellW * (column + 1) - 3, ctx.y + 4.1, { align: "right" });
     });
-    ctx.y += 6.6;
+    ctx.y += 5.9;
     setStroke(pdf, LINE);
     pdf.setLineWidth(0.2);
     pdf.line(MX, ctx.y, PAGE_W - MX, ctx.y);
   });
-  ctx.y += 7;
+  ctx.y += 5;
 }
 
 function drawLegal(ctx) {
   const { pdf } = ctx;
   pdf.setFont("helvetica", "italic");
-  pdf.setFontSize(7.5);
+  pdf.setFontSize(7);
   setInk(pdf, MUTED);
-  wrap(pdf, `*${LEGAL}`, INNER_W - 16).forEach(line => {
+  const lines = wrap(pdf, `*${LEGAL}`, INNER_W - 2);
+  // La note d’origine occupe le bas de page : la mention légale s’arrête avant.
+  ensureSpace(ctx, lines.length * 3.2, ORIGIN_TOP - 4);
+  lines.forEach(line => {
     pdf.text(line, PAGE_W / 2, ctx.y, { align: "center" });
-    ctx.y += 3.5;
+    ctx.y += 3.2;
   });
 }
 
+/** La note d’origine est réservée en bas de page : rien d’autre ne descend jusque-là. */
 function drawOrigin(ctx) {
   const { pdf, companyName } = ctx;
   pdf.setFont("helvetica", "italic");
-  pdf.setFontSize(7.5);
+  pdf.setFontSize(7);
   setInk(pdf, MUTED);
   const text = `Cette simulation est réalisée par ${companyName} à partir du barème CEE EDF en vigueur `
     + "du 11 au 31 décembre 2026. Aucune des données saisies pour la simulation n’est conservée.";
-  let y = FOOTER_Y - 14;
+  let y = ORIGIN_TOP;
   wrap(pdf, text, INNER_W - 40).forEach(line => {
     pdf.text(line, PAGE_W - MX, y, { align: "right" });
-    y += 3.5;
+    y += 3.2;
   });
+  ctx.y = y;
 }
 
 function drawSectionTitle(ctx, title) {
