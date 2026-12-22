@@ -7,6 +7,7 @@ export const navModuleMap = {
   "Rendez-vous commerciaux": "Agenda commercial",
   "Suivi commerciaux": "Agenda commercial",
   "Note de dimensionnement": "Études thermiques",
+  "Simulateur de prime CEE": "Études thermiques",
 };
 
 export const VIP_ONLY_NAV = ["Entreprise", "Journal d’activités"];

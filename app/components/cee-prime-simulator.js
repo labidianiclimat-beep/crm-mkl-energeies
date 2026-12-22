@@ -1,0 +1,216 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import { AlertTriangle } from "lucide-react";
+import {
+  CEE_BAREME,
+  CEE_HOUSEHOLD_CATEGORIES,
+  anahIncomeCaps,
+  ceePrime,
+  ceePrimeGrid,
+  departmentCode,
+  householdCategory,
+  isIleDeFrance,
+} from "../lib/cee-primes";
+
+const euro = value =>
+  new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR", maximumFractionDigits: 2 }).format(Number(value || 0));
+
+const plain = value => new Intl.NumberFormat("fr-FR").format(Number(value || 0));
+
+const REPLACEMENTS = [
+  { id: "gaz", label: "Chaudière gaz" },
+  { id: "fioul", label: "Chaudière fioul" },
+  { id: "charbon", label: "Chaudière charbon" },
+  { id: "aucun", label: "Autre équipement ou pas de remplacement" },
+];
+
+export default function CeePrimeSimulator() {
+  const [type, setType] = useState("air-eau");
+  const [housing, setHousing] = useState("maison");
+  const [postal, setPostal] = useState("");
+  const [surface, setSurface] = useState("");
+  const [performance, setPerformance] = useState("");
+  const [replacement, setReplacement] = useState("gaz");
+  const [people, setPeople] = useState("1");
+  const [income, setIncome] = useState("");
+
+  const simulation = useMemo(() => {
+    const department = departmentCode(postal);
+    const peopleCount = Math.max(1, Math.round(Number(people) || 1));
+    const incomeValue = Number(String(income).replace(",", "."));
+    const category = income === "" ? "" : householdCategory({ people: peopleCount, income: incomeValue, department });
+    const coupDePouce = type === "air-eau" && replacement !== "aucun";
+    const common = {
+      type,
+      department,
+      housing,
+      surface: Number(String(surface).replace(",", ".")),
+      coupDePouce,
+      category,
+      [type === "air-eau" ? "etas" : "scop"]: Number(String(performance).replace(",", ".")),
+    };
+    return {
+      department,
+      category,
+      coupDePouce,
+      caps: anahIncomeCaps({ people: peopleCount, idf: isIleDeFrance(department) }),
+      idf: isIleDeFrance(department),
+      result: ceePrime(common),
+      withBonus: type === "air-eau" ? ceePrime({ ...common, coupDePouce: true }) : null,
+      without: type === "air-eau" ? ceePrime({ ...common, coupDePouce: false }) : null,
+      grid: ceePrimeGrid(common),
+    };
+  }, [type, housing, postal, surface, performance, replacement, people, income]);
+
+  const { result, grid } = simulation;
+  const performanceLabel = type === "air-eau" ? "ETAS de la pompe à chaleur (%)" : "SCOP de la pompe à chaleur";
+  const performanceHint = type === "air-eau" ? "Éligible à partir de 111 %" : "Éligible à partir de 3,9";
+
+  return (
+    <div className="module-content">
+      <div className="module-top">
+        <div>
+          <p>SERVICE COMMERCIAL</p>
+          <h1>Simulateur de prime CEE</h1>
+          <span>
+            Pompes à chaleur air-eau et air-air, fiches BAR-TH-171 et BAR-TH-129. {CEE_BAREME.label}.
+          </span>
+        </div>
+      </div>
+
+      <div className="cee-sim">
+        <div className="panel cee-sim-form">
+          <div className="panel-head">
+            <div>
+              <h2>Le chantier</h2>
+              <p>Les montants se recalculent à chaque saisie.</p>
+            </div>
+          </div>
+          <div className="cee-sim-fields">
+            <div className="cee-sim-choice">
+              <button type="button" className={type === "air-eau" ? "active" : ""} onClick={() => setType("air-eau")}>Air-eau</button>
+              <button type="button" className={type === "air-air" ? "active" : ""} onClick={() => setType("air-air")}>Air-air</button>
+            </div>
+            <div className="cee-sim-choice">
+              <button type="button" className={housing === "maison" ? "active" : ""} onClick={() => setHousing("maison")}>Maison individuelle</button>
+              <button type="button" className={housing === "appartement" ? "active" : ""} onClick={() => setHousing("appartement")}>Appartement</button>
+            </div>
+            <div className="form-row">
+              <label>
+                Code postal
+                <input value={postal} onChange={e => setPostal(e.target.value)} inputMode="numeric" placeholder="67000" />
+              </label>
+              <label>
+                Surface chauffée (m²)
+                <input value={surface} onChange={e => setSurface(e.target.value)} inputMode="decimal" placeholder="110" />
+              </label>
+            </div>
+            <div className="form-row">
+              <label>
+                {performanceLabel}
+                <input value={performance} onChange={e => setPerformance(e.target.value)} inputMode="decimal" placeholder={type === "air-eau" ? "145" : "4,2"} />
+                <small>{performanceHint}</small>
+              </label>
+              <label>
+                Personnes au foyer
+                <select value={people} onChange={e => setPeople(e.target.value)}>
+                  {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map(n => <option key={n} value={n}>{n}</option>)}
+                </select>
+              </label>
+            </div>
+            <label>
+              Revenu fiscal de référence du foyer (€)
+              <input value={income} onChange={e => setIncome(e.target.value)} inputMode="numeric" placeholder="38000" />
+              <small>
+                {simulation.idf ? "Plafonds Île-de-France" : "Plafonds hors Île-de-France"} : très modeste jusqu’à{" "}
+                {plain(simulation.caps.tmo)} €, modeste jusqu’à {plain(simulation.caps.mo)} €, intermédiaire jusqu’à{" "}
+                {plain(simulation.caps.int)} €.
+              </small>
+            </label>
+            {type === "air-eau" && (
+              <label>
+                Équipement remplacé
+                <select value={replacement} onChange={e => setReplacement(e.target.value)}>
+                  {REPLACEMENTS.map(item => <option key={item.id} value={item.id}>{item.label}</option>)}
+                </select>
+                <small>
+                  Le Coup de pouce Chauffage ne s’applique qu’au remplacement d’une chaudière charbon, fioul ou gaz.
+                </small>
+              </label>
+            )}
+          </div>
+        </div>
+
+        <div className="cee-sim-result">
+          {result.eligible ? (
+            <>
+              <div className="panel cee-sim-amount">
+                <span>Prime CEE EDF déduite de la facture</span>
+                <strong>{euro(result.amount)}</strong>
+                <div className="cee-sim-tags">
+                  <em>{result.fiche}</em>
+                  <em>Zone {result.zone}</em>
+                  <em>{CEE_HOUSEHOLD_CATEGORIES.find(item => item.id === result.category)?.label}</em>
+                  <em>{result.surfaceBand}</em>
+                  <em>{result.performanceLabel}</em>
+                  {result.coupDePouce && <em className="bonus">Coup de pouce Chauffage</em>}
+                </div>
+              </div>
+              {simulation.withBonus?.eligible && simulation.without?.eligible && (
+                <p className="cee-sim-compare">
+                  Avec Coup de pouce <b>{euro(simulation.withBonus.amount)}</b>, sans <b>{euro(simulation.without.amount)}</b>.
+                  Remplacer une chaudière charbon, fioul ou gaz multiplie la prime par{" "}
+                  {(simulation.withBonus.amount / simulation.without.amount).toFixed(1).replace(".", ",")}.
+                </p>
+              )}
+            </>
+          ) : (
+            <div className="panel cee-sim-empty">
+              <AlertTriangle size={18} />
+              <p>{result.reason}</p>
+            </div>
+          )}
+
+          {grid.eligible && (
+            <div className="panel cee-sim-table">
+              <div className="panel-head">
+                <div>
+                  <h2>Grille complète</h2>
+                  <p>
+                    {grid.fiche} · zone {grid.zone} ·{" "}
+                    {housing === "maison" ? "maison individuelle" : "appartement avec chauffage individuel"} ·{" "}
+                    {grid.performanceLabel}
+                    {type === "air-eau" ? (simulation.coupDePouce ? " · avec Coup de pouce" : " · hors Coup de pouce") : ""}
+                  </p>
+                </div>
+              </div>
+              <table>
+                <thead>
+                  <tr>
+                    <th>Surface chauffée</th>
+                    {CEE_HOUSEHOLD_CATEGORIES.map(item => <th key={item.id}>{item.label}</th>)}
+                  </tr>
+                </thead>
+                <tbody>
+                  {grid.rows.map((row, index) => (
+                    <tr key={row.label} className={index === grid.activeIndex ? "active" : undefined}>
+                      <td>{row.label}</td>
+                      {row.amounts.map((amount, i) => <td key={CEE_HOUSEHOLD_CATEGORIES[i].id}>{euro(amount)}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      </div>
+
+      <p className="cee-sim-legal">
+        Montants indicatifs, sous réserve du respect des critères de la fiche standardisée et de l’admissibilité du
+        dossier. Seule une simulation sur le portail MyCEE EDF fait foi. Barème valable jusqu’au 31 décembre 2026 ;
+        la Corse et l’outre-mer n’y figurent pas.
+      </p>
+    </div>
+  );
+}
