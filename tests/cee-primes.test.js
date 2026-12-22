@@ -202,3 +202,25 @@ test("le simulateur demande aussi au nom de qui il simule", () => {
   assert.match(source, /const named = target === "client";/);
   assert.match(source, /<span className="cee-sim-label">Pour qui est cette simulation \?<\/span>/);
 });
+
+test("un formulaire vide invite a le remplir au lieu de refuser", () => {
+  const source = readFileSync(new URL("../app/components/cee-prime-simulator.js", import.meta.url), "utf8");
+  assert.match(source, /missing\.length \? `Renseignez \$\{frenchList\(missing\)\} pour voir le montant de la prime\.` : result\.reason/);
+
+  // La meme enumeration que l'ecran, pour verifier l'accord du dernier element.
+  const frenchList = items =>
+    items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} et ${items[items.length - 1]}`;
+  assert.equal(frenchList([]), "");
+  assert.equal(frenchList(["le code postal"]), "le code postal");
+  assert.equal(frenchList(["le code postal", "l’ETAS"]), "le code postal et l’ETAS");
+  assert.equal(
+    frenchList(["le code postal", "la surface chauffée", "l’ETAS"]),
+    "le code postal, la surface chauffée et l’ETAS"
+  );
+
+  // Le sélecteur de client n'herite d'aucun style hors d'une fenetre : il faut l'habiller ici.
+  const css = readFileSync(new URL("../app/globals.css", import.meta.url), "utf8");
+  assert.match(css, /\.cee-sim-client label\{display:flex;flex-direction:column/);
+  assert.match(css, /\.cee-sim-client input\{width:100%/);
+  assert.match(css, /\.cee-sim-client \.form-section-title\{display:none\}/);
+});

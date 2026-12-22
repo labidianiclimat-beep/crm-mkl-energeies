@@ -21,6 +21,9 @@ const euro = value =>
 
 const plain = value => new Intl.NumberFormat("fr-FR").format(Number(value || 0));
 
+const frenchList = items =>
+  items.length < 2 ? items.join("") : `${items.slice(0, -1).join(", ")} et ${items[items.length - 1]}`;
+
 const REPLACEMENTS = [
   { id: "gaz", label: "Chaudière gaz" },
   { id: "fioul", label: "Chaudière fioul" },
@@ -89,6 +92,14 @@ export default function CeePrimeSimulator({
 
   const performanceLabel = type === "air-eau" ? "ETAS de la pompe à chaleur (%)" : "SCOP de la pompe à chaleur";
   const performanceHint = type === "air-eau" ? "Éligible à partir de 111 %" : "Éligible à partir de 3,9";
+
+  /** Un formulaire vide n'est pas un refus : il reste a le remplir. */
+  const missing = [
+    [postal, "le code postal"],
+    [surface, "la surface chauffée"],
+    [performance, type === "air-eau" ? "l’ETAS" : "le SCOP"],
+    [income, "le revenu fiscal du foyer"],
+  ].filter(([value]) => !String(value).trim()).map(([, label]) => label);
 
   return (
     <div className="module-content">
@@ -242,7 +253,7 @@ export default function CeePrimeSimulator({
           ) : (
             <div className="panel cee-sim-empty">
               <AlertTriangle size={18} />
-              <p>{result.reason}</p>
+              <p>{missing.length ? `Renseignez ${frenchList(missing)} pour voir le montant de la prime.` : result.reason}</p>
             </div>
           )}
 
