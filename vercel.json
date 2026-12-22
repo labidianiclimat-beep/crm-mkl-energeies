@@ -4,7 +4,7 @@
   "buildCommand": "npm run build:vercel",
   "git": {
     "deploymentEnabled": {
-      "etat-reference-20261105": true
+      "etat-reference-20261105": false
     }
   },
   "crons": [
