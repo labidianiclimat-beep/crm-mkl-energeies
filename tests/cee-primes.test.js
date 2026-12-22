@@ -154,6 +154,6 @@ test("le simulateur de prime est accessible a qui a les etudes thermiques", () =
   const page = readFileSync(new URL("../app/page.js", import.meta.url), "utf8");
   assert.match(page, /\["Simulateur de prime CEE", BadgeEuro\]/);
   assert.match(page, /\["Simulateur de prime CEE",BadgeEuro,/);
-  assert.match(page, /active==="Simulateur de prime CEE" \? <CeePrimeSimulator\/>/);
+  assert.match(page, /active==="Simulateur de prime CEE" \? <CeePrimeSimulator toast=\{showToast\}\/>/);
   assert.match(page, /import CeePrimeSimulator from "\.\/components\/cee-prime-simulator"/);
 });

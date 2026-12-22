@@ -1,7 +1,9 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle } from "lucide-react";
+import { AlertTriangle, FileDown } from "lucide-react";
+import { downloadCeePrimePdf } from "../lib/cee-prime-pdf";
+import { useCompany } from "../lib/use-company";
 import {
   CEE_BAREME,
   CEE_HOUSEHOLD_CATEGORIES,
@@ -25,7 +27,8 @@ const REPLACEMENTS = [
   { id: "aucun", label: "Autre équipement ou pas de remplacement" },
 ];
 
-export default function CeePrimeSimulator() {
+export default function CeePrimeSimulator({ toast }) {
+  const { company } = useCompany();
   const [type, setType] = useState("air-eau");
   const [housing, setHousing] = useState("maison");
   const [postal, setPostal] = useState("");
@@ -77,6 +80,20 @@ export default function CeePrimeSimulator() {
             Pompes à chaleur air-eau et air-air, fiches BAR-TH-171 et BAR-TH-129. {CEE_BAREME.label}.
           </span>
         </div>
+        <button
+          type="button"
+          className="primary"
+          disabled={!simulation.result.eligible}
+          onClick={() => downloadCeePrimePdf({
+            result: simulation.result,
+            grid: simulation.grid,
+            department: simulation.department,
+            company,
+            toast,
+          })}
+        >
+          <FileDown size={14}/> Éditer la simulation
+        </button>
       </div>
 
       <div className="cee-sim">
