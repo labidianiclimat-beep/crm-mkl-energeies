@@ -1,6 +1,8 @@
 /** PDF de simulation de prime CEE — vectoriel, charte MKL. */
 import { jsPDF } from "jspdf";
 import { companyDisplayName, DEFAULT_COMPANY } from "./company.js";
+import { formatClientNumber } from "./client-number.js";
+import { quoteBillingAddress } from "./devis.js";
 import { loadPrintLogo, loadRgeLogo } from "./devis-pdf.js";
 import { pdfFilename, reservePdfTab, triggerBlobDownload } from "./html-to-pdf.js";
 import { CEE_BAREME, CEE_HOUSEHOLD_CATEGORIES } from "./cee-primes.js";
@@ -203,6 +205,21 @@ function lotLabel(result) {
   return LOT_SENTENCES[result?.fiche] || result?.label || "Pompe à chaleur";
 }
 
+/** La simulation se fait avec ou sans client : sans fiche nommée, le bloc disparaît. */
+export function ceePrimeRecipient(client) {
+  if (!client) return null;
+  const name = String(client.company || "").trim()
+    || [client.firstName, client.lastName].map(part => String(part || "").trim()).filter(Boolean).join(" ")
+    || String(client.name || "").trim();
+  if (!name) return null;
+  return {
+    name,
+    address: quoteBillingAddress(client),
+    contact: [client.mobile || client.phone, client.email].map(part => String(part || "").trim()).filter(Boolean).join(" · "),
+    number: formatClientNumber(client.clientNumber),
+  };
+}
+
 function drawHeader(ctx, { continued = false } = {}) {
   const { pdf, logoData, rgeLogoData } = ctx;
   drawLogo(pdf, logoData, MX, MY, LOGO_W, LOGO_H);
@@ -263,6 +280,32 @@ function drawValueBox(pdf, x, y, w, label) {
   pdf.setFontSize(10);
   setInk(pdf, DEEP);
   pdf.text(pdfLatin(label), x + w / 2, y + 6.5, { align: "center" });
+}
+
+function drawRecipient(ctx, recipient) {
+  if (!recipient) return;
+  const { pdf } = ctx;
+  const lines = [recipient.address, recipient.contact].filter(Boolean);
+  const height = 11 + lines.length * 4.2;
+  setFill(pdf, SOFT);
+  pdf.roundedRect(MX, ctx.y, INNER_W, height, 3, 3, "F");
+  pdf.setFont("helvetica", "bold");
+  pdf.setFontSize(7.5);
+  setInk(pdf, BLUE);
+  pdf.text("CLIENT", MX + 6, ctx.y + 5.5);
+  if (recipient.number) {
+    pdf.text(pdfLatin(recipient.number), PAGE_W - MX - 6, ctx.y + 5.5, { align: "right" });
+  }
+  pdf.setFontSize(10);
+  setInk(pdf, DEEP);
+  pdf.text(pdfLatin(recipient.name), MX + 6, ctx.y + 11);
+  pdf.setFont("helvetica", "normal");
+  pdf.setFontSize(8.5);
+  setInk(pdf, MUTED);
+  lines.forEach((line, index) => {
+    pdf.text(pdfLatin(line), MX + 6, ctx.y + 15.5 + index * 4.2);
+  });
+  ctx.y += height + 7;
 }
 
 function drawLotTable(ctx, result) {
@@ -461,6 +504,7 @@ function drawConditions(ctx, result) {
 export function buildCeePrimePdf({
   result,
   grid = null,
+  client = null,
   department = "",
   company = DEFAULT_COMPANY,
   logoData = "",
@@ -478,16 +522,15 @@ export function buildCeePrimePdf({
   setInk(pdf, BLUE);
   pdf.text("Votre simulation de prime CEE", MX, ctx.y + 4);
   ctx.y += 11;
+  const recipient = ceePrimeRecipient(client);
   pdf.setFont("helvetica", "italic");
   pdf.setFontSize(10);
   setInk(pdf, INK);
-  pdf.text(
-    pdfLatin(`Réalisée le ${date.toLocaleDateString("fr-FR")} par l’entreprise ${companyName.toUpperCase()}.`),
-    MX,
-    ctx.y
-  );
+  const intro = `Réalisée le ${date.toLocaleDateString("fr-FR")} par l’entreprise ${companyName.toUpperCase()}`;
+  pdf.text(pdfLatin(recipient ? `${intro} pour ${recipient.name}.` : `${intro}.`), MX, ctx.y);
   ctx.y += 9;
 
+  drawRecipient(ctx, recipient);
   drawLotTable(ctx, result);
   drawInstallation(ctx, result, { department });
   drawGrid(ctx, grid, result);
@@ -506,7 +549,14 @@ export function buildCeePrimePdfBlob(options) {
   return new Blob([buildCeePrimePdf(options).output("arraybuffer")], { type: "application/pdf" });
 }
 
-export async function downloadCeePrimePdf({ result, grid = null, department = "", company = DEFAULT_COMPANY, toast } = {}) {
+export async function downloadCeePrimePdf({
+  result,
+  grid = null,
+  client = null,
+  department = "",
+  company = DEFAULT_COMPANY,
+  toast,
+} = {}) {
   if (!result?.eligible) {
     toast?.("Complétez la simulation avant d’éditer le PDF.");
     return null;
@@ -515,9 +565,11 @@ export async function downloadCeePrimePdf({ result, grid = null, department = ""
   const tab = reservePdfTab();
   try {
     const [logoData, rgeLogoData] = await Promise.all([loadPrintLogo(), loadRgeLogo()]);
-    const blob = buildCeePrimePdfBlob({ result, grid, department, company, logoData, rgeLogoData });
+    const blob = buildCeePrimePdfBlob({ result, grid, client, department, company, logoData, rgeLogoData });
     if (!blob.size) throw new Error("PDF vide.");
-    triggerBlobDownload(blob, pdfFilename(`Simulation prime CEE ${lotLabel(result)}`, "simulation-prime-cee"), tab);
+    const who = ceePrimeRecipient(client)?.name;
+    const title = `Simulation prime CEE ${who || lotLabel(result)}`;
+    triggerBlobDownload(blob, pdfFilename(title, "simulation-prime-cee"), tab);
     toast?.("Simulation ouverte");
     return blob;
   } catch (error) {

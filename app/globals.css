@@ -2866,3 +2866,6 @@ button.maintenance-report-link,button.maintenance-form-action{border:0;backgroun
 .cee-sim-table tr.active td{background:#eef2fa;font-weight:700;color:#152347}
 .cee-sim-legal{margin:18px 0 0;font-size:9px;line-height:1.7;color:#8a9592;max-width:900px}
 @media(max-width:1100px){.cee-sim{grid-template-columns:1fr}}
+.cee-sim-client{padding:0 18px 16px;border-bottom:1px solid #edf0f4;margin-bottom:4px}
+.cee-sim-client .directory-search{margin-top:12px}
+.cee-sim-anon{margin:12px 0 0;font-size:9px;line-height:1.6;color:#7d8799}

@@ -1,7 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { ceePrime, ceePrimeGrid } from "../app/lib/cee-primes.js";
-import { buildCeePrimePdf, buildCeePrimePdfBlob, ceeEuro } from "../app/lib/cee-prime-pdf.js";
+import { buildCeePrimePdf, buildCeePrimePdfBlob, ceeEuro, ceePrimeRecipient } from "../app/lib/cee-prime-pdf.js";
+
+const CLIENT = {
+  id: 12,
+  firstName: "Marie",
+  lastName: "Dupont",
+  address: "12 rue des Lilas",
+  postalCode: "67000",
+  city: "Strasbourg",
+  mobile: "06 12 34 56 78",
+  email: "marie.dupont@example.com",
+  clientNumber: 24,
+};
 
 const AIR_EAU = { type: "air-eau", department: "67", housing: "maison", etas: 145, surface: 110, coupDePouce: true };
 const AIR_AIR = { type: "air-air", department: "06", housing: "appartement", scop: 4.2, surface: 130 };
@@ -28,8 +40,8 @@ function contains(raw, needle) {
   return raw.includes(needle);
 }
 
-async function rawPdf(input, category) {
-  const blob = buildCeePrimePdfBlob(simulate(input, category));
+async function rawPdf(input, category, extra = {}) {
+  const blob = buildCeePrimePdfBlob({ ...simulate(input, category), ...extra });
   const bytes = Buffer.from(await blob.arrayBuffer());
   assert.equal(bytes.subarray(0, 5).toString(), "%PDF-");
   return decodePdf(bytes.toString("latin1"));
@@ -89,4 +101,34 @@ test("une simulation ineligible ne produit pas de document", () => {
 test("le nombre de pages suit la longueur des conditions", () => {
   assert.equal(buildCeePrimePdf(simulate(AIR_EAU, "TMO")).getNumberOfPages(), 3);
   assert.equal(buildCeePrimePdf(simulate(AIR_AIR, "MO")).getNumberOfPages(), 2);
+});
+
+test("la simulation sans client ne nomme personne", async () => {
+  const raw = await rawPdf(AIR_EAU, "TMO");
+  assert.ok(contains(raw, "par l’entreprise MKL ÉNERGIES."));
+  assert.ok(!contains(raw, "CLIENT"), "le bloc client n’a rien à faire sur une simulation anonyme");
+  assert.ok(!contains(raw, "Dupont"));
+});
+
+test("la simulation pour un client porte sa fiche", async () => {
+  const raw = await rawPdf(AIR_EAU, "TMO", { client: CLIENT });
+  assert.ok(contains(raw, "par l’entreprise MKL ÉNERGIES pour Marie Dupont."));
+  assert.ok(contains(raw, "CLIENT"));
+  assert.ok(contains(raw, "Marie Dupont"));
+  assert.ok(contains(raw, "12 rue des Lilas 67000 Strasbourg"));
+  assert.ok(contains(raw, "06 12 34 56 78 · marie.dupont@example.com"));
+  assert.ok(contains(raw, "MKL-CL-00024"));
+  // Le reste du document ne bouge pas d’un pouce.
+  assert.ok(contains(raw, "10 400,00"));
+  assert.ok(contains(raw, "BAR-TH-171"));
+});
+
+test("le destinataire se deduit de la fiche client, ou reste vide", () => {
+  assert.equal(ceePrimeRecipient(null), null);
+  assert.equal(ceePrimeRecipient({ id: 3 }), null, "une fiche sans nom ne fait pas un destinataire");
+  assert.equal(ceePrimeRecipient(CLIENT).name, "Marie Dupont");
+  assert.equal(ceePrimeRecipient(CLIENT).address, "12 rue des Lilas 67000 Strasbourg");
+  assert.equal(ceePrimeRecipient({ company: "SCI du Parc", lastName: "Dupont" }).name, "SCI du Parc");
+  assert.equal(ceePrimeRecipient({ name: "Client repris" }).name, "Client repris");
+  assert.equal(ceePrimeRecipient({ lastName: "Dupont" }).number, "");
 });

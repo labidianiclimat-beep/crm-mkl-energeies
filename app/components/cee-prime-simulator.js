@@ -2,6 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { AlertTriangle, FileDown } from "lucide-react";
+import DirectorySearch from "./directory-search";
 import { downloadCeePrimePdf } from "../lib/cee-prime-pdf";
 import { useCompany } from "../lib/use-company";
 import {
@@ -27,8 +28,16 @@ const REPLACEMENTS = [
   { id: "aucun", label: "Autre équipement ou pas de remplacement" },
 ];
 
-export default function CeePrimeSimulator({ toast }) {
+export default function CeePrimeSimulator({
+  toast,
+  clients = [],
+  commercials = [],
+  canAssignCommercial = false,
+  onClientCreated,
+}) {
   const { company } = useCompany();
+  const [named, setNamed] = useState(false);
+  const [client, setClient] = useState(null);
   const [type, setType] = useState("air-eau");
   const [housing, setHousing] = useState("maison");
   const [postal, setPostal] = useState("");
@@ -67,6 +76,14 @@ export default function CeePrimeSimulator({ toast }) {
   }, [type, housing, postal, surface, performance, replacement, people, income]);
 
   const { result, grid } = simulation;
+
+  /** Choisir une fiche client reprend son code postal : c’est lui qui donne la zone. */
+  function pickClient(item) {
+    setClient(item);
+    const code = String(item?.postalCode || "").trim();
+    if (code) setPostal(code);
+  }
+
   const performanceLabel = type === "air-eau" ? "ETAS de la pompe à chaleur (%)" : "SCOP de la pompe à chaleur";
   const performanceHint = type === "air-eau" ? "Éligible à partir de 111 %" : "Éligible à partir de 3,9";
 
@@ -87,6 +104,7 @@ export default function CeePrimeSimulator({ toast }) {
           onClick={() => downloadCeePrimePdf({
             result: simulation.result,
             grid: simulation.grid,
+            client: named ? client : null,
             department: simulation.department,
             company,
             toast,
@@ -103,6 +121,35 @@ export default function CeePrimeSimulator({ toast }) {
               <h2>Le chantier</h2>
               <p>Les montants se recalculent à chaque saisie.</p>
             </div>
+          </div>
+          <div className="cee-sim-client">
+            <div className="cee-sim-choice">
+              <button
+                type="button"
+                className={named ? "" : "active"}
+                onClick={() => { setNamed(false); setClient(null); }}
+              >
+                Sans client
+              </button>
+              <button type="button" className={named ? "active" : ""} onClick={() => setNamed(true)}>
+                Pour un client
+              </button>
+            </div>
+            {named ? (
+              <DirectorySearch
+                items={clients}
+                kind="client"
+                value={client?.id ? String(client.id) : ""}
+                onChange={pickClient}
+                commercials={commercials}
+                canAssignCommercial={canAssignCommercial}
+                onClientCreated={onClientCreated}
+              />
+            ) : (
+              <p className="cee-sim-anon">
+                Simulation anonyme : le PDF ne portera aucun nom. Le code postal reste à saisir à la main.
+              </p>
+            )}
           </div>
           <div className="cee-sim-fields">
             <div className="cee-sim-choice">
