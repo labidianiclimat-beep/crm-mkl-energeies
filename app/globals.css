@@ -2869,3 +2869,17 @@ button.maintenance-report-link,button.maintenance-form-action{border:0;backgroun
 .cee-sim-client{padding:0 18px 16px;border-bottom:1px solid #edf0f4;margin-bottom:4px}
 .cee-sim-client .directory-search{margin-top:12px}
 .cee-sim-anon{margin:12px 0 0;font-size:9px;line-height:1.6;color:#7d8799}
+.cee-bareme-switch{border:0;background:0;padding:0;font:inherit;font-weight:700;color:#405fae;text-decoration:underline;cursor:pointer}
+.modal.cee-bareme-modal{width:min(560px,100%)}
+.cee-bareme-list{display:flex;flex-direction:column;gap:10px}
+.cee-bareme-card{display:grid;grid-template-columns:104px minmax(0,1fr) auto;align-items:center;gap:16px;width:100%;text-align:left;border:1px solid #dfe4eb;background:#fff;border-radius:10px;padding:14px;cursor:pointer}
+.cee-bareme-card:hover:not(:disabled){border-color:#405fae;background:#f7f9fe}
+.cee-bareme-card:disabled{opacity:.55;cursor:not-allowed}
+.cee-bareme-logo{display:flex;align-items:center;justify-content:center;height:44px}
+.cee-bareme-logo img{max-width:100%;max-height:100%;object-fit:contain}
+.cee-bareme-logo b{font:700 15px Manrope;color:#233252}
+.cee-bareme-text{display:flex;flex-direction:column;gap:3px;min-width:0}
+.cee-bareme-text b{font-size:11px;color:#233252}
+.cee-bareme-text small{font-size:9px;color:#7d8799}
+.cee-bareme-card em{font-style:normal;font-size:8px;font-weight:700;letter-spacing:.4px;text-transform:uppercase;color:#8a9592;background:#f2f5fb;border-radius:9px;padding:4px 9px;white-space:nowrap}
+.cee-bareme-card em.ready{color:#1f8a5b;background:#e6f5ee}

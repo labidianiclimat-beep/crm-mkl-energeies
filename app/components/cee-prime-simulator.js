@@ -1,12 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, FileDown } from "lucide-react";
+import { AlertTriangle, BadgeEuro, FileDown } from "lucide-react";
 import DirectorySearch from "./directory-search";
 import { downloadCeePrimePdf } from "../lib/cee-prime-pdf";
 import { useCompany } from "../lib/use-company";
+import { CEE_BAREMES, ceeBareme, ceeBaremePartner } from "../lib/cee-baremes";
 import {
-  CEE_BAREME,
   CEE_HOUSEHOLD_CATEGORIES,
   anahIncomeCaps,
   ceePrime,
@@ -36,6 +36,7 @@ export default function CeePrimeSimulator({
   onClientCreated,
 }) {
   const { company } = useCompany();
+  const [baremeId, setBaremeId] = useState("");
   const [named, setNamed] = useState(false);
   const [client, setClient] = useState(null);
   const [type, setType] = useState("air-eau");
@@ -76,6 +77,7 @@ export default function CeePrimeSimulator({
   }, [type, housing, postal, surface, performance, replacement, people, income]);
 
   const { result, grid } = simulation;
+  const bareme = ceeBareme(baremeId);
 
   /** Choisir une fiche client reprend son code postal : c’est lui qui donne la zone. */
   function pickClient(item) {
@@ -94,13 +96,19 @@ export default function CeePrimeSimulator({
           <p>SERVICE COMMERCIAL</p>
           <h1>Simulateur de prime CEE</h1>
           <span>
-            Pompes à chaleur air-eau et air-air, fiches BAR-TH-171 et BAR-TH-129. {CEE_BAREME.label}.
+            Pompes à chaleur air-eau et air-air, fiches BAR-TH-171 et BAR-TH-129.{" "}
+            {bareme ? `${bareme.detail}.` : "Choisissez le barème à appliquer."}{" "}
+            {bareme && (
+              <button type="button" className="cee-bareme-switch" onClick={() => setBaremeId("")}>
+                Changer de barème
+              </button>
+            )}
           </span>
         </div>
         <button
           type="button"
           className="primary"
-          disabled={!simulation.result.eligible}
+          disabled={!bareme || !simulation.result.eligible}
           onClick={() => downloadCeePrimePdf({
             result: simulation.result,
             grid: simulation.grid,
@@ -275,6 +283,48 @@ export default function CeePrimeSimulator({
         dossier. Seule une simulation sur le portail MyCEE EDF fait foi. Barème valable jusqu’au 31 décembre 2026 ;
         la Corse et l’outre-mer n’y figurent pas.
       </p>
+
+      {!bareme && <CeeBaremePicker onPick={setBaremeId} />}
+    </div>
+  );
+}
+
+/** Le choix du barème précède la saisie : la fenêtre ne se ferme qu'en choisissant. */
+function CeeBaremePicker({ onPick }) {
+  return (
+    <div className="backdrop">
+      <div className="modal cee-bareme-modal">
+        <div className="modal-icon"><BadgeEuro /></div>
+        <h2>Quel barème appliquer ?</h2>
+        <p>
+          Les montants sont republiés à chaque période. Choisissez celui qui sera en vigueur à la date du chantier.
+        </p>
+        <div className="cee-bareme-list">
+          {CEE_BAREMES.map(item => {
+            const partner = ceeBaremePartner(item);
+            return (
+              <button
+                key={item.id}
+                type="button"
+                className="cee-bareme-card"
+                disabled={!item.ready}
+                onClick={() => onPick(item.id)}
+              >
+                <span className="cee-bareme-logo">
+                  {partner?.logo
+                    ? <img src={partner.logo} alt={partner.name} />
+                    : <b>{partner?.name}</b>}
+                </span>
+                <span className="cee-bareme-text">
+                  <b>{item.period}</b>
+                  <small>{item.detail}</small>
+                </span>
+                <em className={item.ready ? "ready" : undefined}>{item.ready ? "En vigueur" : "À venir"}</em>
+              </button>
+            );
+          })}
+        </div>
+      </div>
     </div>
   );
 }

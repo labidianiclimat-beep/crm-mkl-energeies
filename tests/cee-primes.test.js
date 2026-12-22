@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { canAccessNav, moduleForNav } from "../app/lib/access-control.js";
 import { ceePrimeGrid, ceeSurfaceBands } from "../app/lib/cee-primes.js";
+import { CEE_BAREMES, CURRENT_CEE_BAREME, ceeBareme, ceeBaremePartner } from "../app/lib/cee-baremes.js";
 import {
   CEE_CLIMATE_ZONES,
   anahIncomeCaps,
@@ -156,4 +157,33 @@ test("le simulateur de prime est accessible a qui a les etudes thermiques", () =
   assert.match(page, /\["Simulateur de prime CEE",BadgeEuro,/);
   assert.match(page, /active==="Simulateur de prime CEE" \? <CeePrimeSimulator clients=\{clients\}[^>]*toast=\{showToast\}\/>/);
   assert.match(page, /import CeePrimeSimulator from "\.\/components\/cee-prime-simulator"/);
+});
+
+test("le simulateur fait choisir un bareme avant toute saisie", () => {
+  assert.equal(CEE_BAREMES.length, 3);
+  assert.deepEqual(CEE_BAREMES.map(item => item.partner), ["synerciel", "synerciel", "effy"]);
+
+  // Les periodes se suivent sans trou ni chevauchement : Effy reprend au 1er mars.
+  assert.deepEqual(CEE_BAREMES.map(item => item.from), ["2026-12-11", "2027-01-01", "2027-03-01"]);
+
+  // Un seul bareme porte des montants : les suivants attendent leur livret.
+  const prets = CEE_BAREMES.filter(item => item.ready);
+  assert.equal(prets.length, 1);
+  assert.equal(prets[0].id, CURRENT_CEE_BAREME);
+  assert.equal(prets[0].to, "2026-12-31");
+  CEE_BAREMES.filter(item => !item.ready).forEach(item => {
+    assert.match(item.detail, /non encore transmis/);
+  });
+
+  assert.equal(ceeBaremePartner(ceeBareme("synerciel-2026")).logo, "/brands/synerciel.png");
+  assert.equal(ceeBaremePartner(ceeBareme("effy-2027")).name, "Effy");
+  assert.equal(ceeBareme("inconnu"), null);
+  assert.equal(ceeBaremePartner(null), null);
+
+  // L'ecran s'ouvre sur la fenetre de choix, et aucun bareme n'est presume.
+  const source = readFileSync(new URL("../app/components/cee-prime-simulator.js", import.meta.url), "utf8");
+  assert.match(source, /useState\(""\);\n\s*const \[named/);
+  assert.match(source, /\{!bareme && <CeeBaremePicker onPick=\{setBaremeId\}\/?>?/);
+  assert.match(source, /disabled=\{!item\.ready\}/);
+  assert.ok(!source.includes("CEE_BAREME,"), "le libelle doit venir du bareme choisi");
 });
