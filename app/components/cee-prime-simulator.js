@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { AlertTriangle, BadgeEuro, FileDown } from "lucide-react";
+import { AlertTriangle, BadgeEuro, FileDown, PhoneCall, UserRound } from "lucide-react";
 import DirectorySearch from "./directory-search";
 import { downloadCeePrimePdf } from "../lib/cee-prime-pdf";
 import { useCompany } from "../lib/use-company";
@@ -37,7 +37,7 @@ export default function CeePrimeSimulator({
 }) {
   const { company } = useCompany();
   const [baremeId, setBaremeId] = useState("");
-  const [named, setNamed] = useState(false);
+  const [target, setTarget] = useState("");
   const [client, setClient] = useState(null);
   const [type, setType] = useState("air-eau");
   const [housing, setHousing] = useState("maison");
@@ -78,6 +78,7 @@ export default function CeePrimeSimulator({
 
   const { result, grid } = simulation;
   const bareme = ceeBareme(baremeId);
+  const named = target === "client";
 
   /** Choisir une fiche client reprend son code postal : c’est lui qui donne la zone. */
   function pickClient(item) {
@@ -131,15 +132,16 @@ export default function CeePrimeSimulator({
             </div>
           </div>
           <div className="cee-sim-client">
+            <span className="cee-sim-label">Pour qui est cette simulation ?</span>
             <div className="cee-sim-choice">
               <button
                 type="button"
                 className={named ? "" : "active"}
-                onClick={() => { setNamed(false); setClient(null); }}
+                onClick={() => { setTarget("anonyme"); setClient(null); }}
               >
                 Sans client
               </button>
-              <button type="button" className={named ? "active" : ""} onClick={() => setNamed(true)}>
+              <button type="button" className={named ? "active" : ""} onClick={() => setTarget("client")}>
                 Pour un client
               </button>
             </div>
@@ -284,7 +286,41 @@ export default function CeePrimeSimulator({
         la Corse et l’outre-mer n’y figurent pas.
       </p>
 
-      {!bareme && <CeeBaremePicker onPick={setBaremeId} />}
+      {!bareme
+        ? <CeeBaremePicker onPick={setBaremeId} />
+        : !target && <CeeTargetPicker onPick={setTarget} onBack={() => setBaremeId("")} />}
+    </div>
+  );
+}
+
+/** Nommer la simulation se décide avant la saisie, pas au milieu du formulaire. */
+function CeeTargetPicker({ onPick, onBack }) {
+  return (
+    <div className="backdrop">
+      <div className="modal cee-bareme-modal">
+        <div className="modal-icon"><UserRound /></div>
+        <h2>Pour qui est cette simulation ?</h2>
+        <p>Le choix se change ensuite à tout moment dans le formulaire.</p>
+        <div className="cee-bareme-list">
+          <button type="button" className="cee-bareme-card cee-target-card" onClick={() => onPick("anonyme")}>
+            <span className="cee-bareme-logo"><PhoneCall size={20} /></span>
+            <span className="cee-bareme-text">
+              <b>Sans client</b>
+              <small>Pour une simulation au téléphone. Le PDF ne portera aucun nom et le code postal se saisit à la main.</small>
+            </span>
+          </button>
+          <button type="button" className="cee-bareme-card cee-target-card" onClick={() => onPick("client")}>
+            <span className="cee-bareme-logo"><UserRound size={20} /></span>
+            <span className="cee-bareme-text">
+              <b>Pour un client du fichier</b>
+              <small>Le PDF porte son nom, son adresse et son numéro de fiche. Le code postal vient de la fiche.</small>
+            </span>
+          </button>
+        </div>
+        <button type="button" className="cee-bareme-switch cee-bareme-back" onClick={onBack}>
+          Revenir au choix du barème
+        </button>
+      </div>
     </div>
   );
 }

@@ -182,8 +182,23 @@ test("le simulateur fait choisir un bareme avant toute saisie", () => {
 
   // L'ecran s'ouvre sur la fenetre de choix, et aucun bareme n'est presume.
   const source = readFileSync(new URL("../app/components/cee-prime-simulator.js", import.meta.url), "utf8");
-  assert.match(source, /useState\(""\);\n\s*const \[named/);
-  assert.match(source, /\{!bareme && <CeeBaremePicker onPick=\{setBaremeId\}\/?>?/);
+  assert.match(source, /const \[baremeId, setBaremeId\] = useState\(""\)/);
+  assert.match(source, /<CeeBaremePicker onPick=\{setBaremeId\}/);
   assert.match(source, /disabled=\{!item\.ready\}/);
   assert.ok(!source.includes("CEE_BAREME,"), "le libelle doit venir du bareme choisi");
+});
+
+test("le simulateur demande aussi au nom de qui il simule", () => {
+  const source = readFileSync(new URL("../app/components/cee-prime-simulator.js", import.meta.url), "utf8");
+
+  // Rien n'est presume : la question suit le choix du bareme, avant toute saisie.
+  assert.match(source, /const \[target, setTarget\] = useState\(""\)/);
+  assert.match(source, /: !target && <CeeTargetPicker onPick=\{setTarget\} onBack=/);
+  assert.match(source, /Pour qui est cette simulation \?<\/h2>/);
+  assert.match(source, /onPick\("anonyme"\)/);
+  assert.match(source, /onPick\("client"\)/);
+
+  // Le formulaire garde la question sous les yeux pour pouvoir en changer.
+  assert.match(source, /const named = target === "client";/);
+  assert.match(source, /<span className="cee-sim-label">Pour qui est cette simulation \?<\/span>/);
 });
